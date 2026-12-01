@@ -134,6 +134,8 @@ nav.onglets button { flex:1; border:0; background:none; padding:9px 2px 8px; fon
   display:flex; flex-direction:column; align-items:center; gap:3px; }
 nav.onglets svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 nav.onglets button.actif { color:var(--accent); font-weight:600; }
+dd.note-lecture { white-space:pre-wrap; line-height:1.45; }
+.extrait { display:block; margin-top:4px; color:var(--doux); font-size:13px; white-space:pre-wrap; max-height:4.4em; overflow:hidden; }
 </style>
 </head>
 <body>
@@ -190,6 +192,11 @@ nav.onglets button.actif { color:var(--accent); font-weight:600; }
     <div id="liste-auteurs"></div>
   </section>
 
+  <section id="vue-notes" hidden>
+    <div class="barre-recherche"><input id="q-notes" type="search" placeholder="Rechercher dans les notes" autocomplete="off"></div>
+    <div class="infos-liste"><span id="compte-notes"></span></div>
+    <div id="liste-notes"></div>
+  </section>
   <section id="vue-prets" hidden><h2>Prêts</h2><div id="liste-prets"></div></section>
   <section id="vue-donner" hidden><h2>À donner</h2><div id="liste-donner"></div></section>
   <section id="vue-stats" hidden><h2>Statistiques</h2><div id="stats"></div>
@@ -204,6 +211,7 @@ nav.onglets button.actif { color:var(--accent); font-weight:600; }
 <nav class="onglets" id="onglets" hidden>
   <button data-vue="livres" class="actif"><svg viewBox="0 0 24 24"><path d="M4 5h5v14H4zM10 5h4v14h-4zM15.5 6l3.8-1 2.7 13.6-3.8 1z"/></svg>Livres</button>
   <button data-vue="auteurs"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Auteurs</button>
+  <button data-vue="notes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Notes</button>
   <button data-vue="prets"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 7l5 5-5 5"/><path d="M20 4v16"/></svg>Prêts</button>
   <button data-vue="donner"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 1 6-1.5S14 5 12 9z"/></svg>À donner</button>
   <button data-vue="stats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>Stats</button>
@@ -221,7 +229,7 @@ const CLASSES_DEWEY = {
 const LU = { X: "Lu", PL: "Partiellement lu" };
 
 let enveloppe = null;   // donnees.json (chiffré)
-let livres = [], parAuteur = new Map(), fiches = new Map(), majTexte = "";
+let livres = [], lusAilleurs = [], parAuteur = new Map(), fiches = new Map(), majTexte = "";
 
 // ------------------------------------------------------------ outils
 const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -315,13 +323,16 @@ $("#form-verrou").addEventListener("submit", async (ev) => {
 
 // ------------------------------------------------------------ données
 function installer(d) {
-  livres = d.livres.map((l) => {
+  const tous = d.livres.map((l) => {
     l._auteur = auteur(l);
     l._texte = norm([l.titre, l._auteur, l.edition, l.isbn, String(l.isbn || "").replace(/-/g, ""), l.genre, l.sousgenre,
       l.theme, l.notes, l.dewey, l.deweyLib, l.emprunteur, l.parution, l.reservePour, l.localisation].join(" | "));
     l._tri = triTitre(l.titre);
+    l._texteNote = norm([l.titre, l._auteur, l.notes, l.noteLecture].join(" | "));
     return l;
   });
+  livres = tous.filter((l) => l.possede !== 0);       // la bibliothèque
+  lusAilleurs = tous.filter((l) => l.possede === 0);  // lus mais non possédés
   fiches = new Map((d.auteurs || []).map((a) => [a.cle, a]));
   parAuteur = new Map();
   livres.forEach((l) => auteursDuLivre(l).forEach((a) => {
@@ -445,8 +456,9 @@ const RAPPEL = '<p class="lecture-seule"><b>Lecture seule.</b> Pour modifier, ut
 
 function ficheLivre(l) {
   const lu = (l.lu || "").trim();
+  const possede = l.possede !== 0;
   const champs = [
-    ["Auteur", auteursDuLivre(l).length ? auteursDuLivre(l).map((a) => lien([a.prenom, a.nom].filter(Boolean).join(" "),
+    ["Auteur", possede && auteursDuLivre(l).length ? auteursDuLivre(l).map((a) => lien([a.prenom, a.nom].filter(Boolean).join(" "),
       { auteur: cleAuteur(a.nom, a.prenom) })).join(", ") : echapper(l._auteur)],
     ["Édition", echapper([l.edition, l.parution].filter(Boolean).join(", "))],
     ["Genre", (l.genre ? lien(l.genre, { "f-genre": l.genre }) : "") +
@@ -455,15 +467,17 @@ function ficheLivre(l) {
     ["Dewey", (l.dewey ? lien(l.dewey, { q: l.dewey }) : "") + (l.deweyLib ? " – " + echapper(l.deweyLib) : "")],
     ["ISBN", echapper(l.isbn)],
     ["Lecture", echapper(LU[lu] || "Non renseigné")],
-    ["Lieu", l.localisation ? lien(l.localisation, { "f-lieu": l.localisation }) : ""],
-    ["Exemplaires", echapper(l.quantite || 1)],
-    ["Prêt", enPret(l) ? echapper([l.emprunteur || "Prêté", l.datePret ? "depuis le " + l.datePret : ""].filter(Boolean).join(", ")) : "À la maison"],
+    ["Possédé", possede ? "" : "Non : lu ailleurs (hors bibliothèque)"],
+    ["Lieu", possede && l.localisation ? lien(l.localisation, { "f-lieu": l.localisation }) : ""],
+    ["Exemplaires", possede ? echapper(l.quantite || 1) : ""],
+    ["Prêt", !possede ? "" : enPret(l) ? echapper([l.emprunteur || "Prêté", l.datePret ? "depuis le " + l.datePret : ""].filter(Boolean).join(", ")) : "À la maison"],
     ["À donner", (l.aDonner || 0) > 0 ? echapper(l.aDonner + (l.reservePour ? " – réservé pour " + l.reservePour : " – pas encore réservé")) : ""],
     ["Notes", echapper(l.notes)],
+    ["Note de lecture", echapper((l.noteLecture || "").trim())],
     ["N°", echapper(l.id)],
   ];
   ouvrirFiche(`<div class="entete"><h2>${echapper(l.titre)}</h2><button class="fermer" aria-label="Fermer">×</button></div>${RAPPEL}` +
-    `<dl>${champs.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`);
+    `<dl>${champs.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd${k === "Note de lecture" ? ' class="note-lecture"' : ""}>${v}</dd>`).join("")}</dl>`);
 }
 function ficheAuteur(cle) {
   const a = parAuteur.get(cle);
@@ -499,6 +513,17 @@ function afficherAuteurs() {
       `${f.nationalite ? " · " + echapper(f.nationalite) : ""}</span></button>`;
   });
   $("#liste-auteurs").innerHTML = html || '<p class="vide">Aucun auteur trouvé.</p>';
+}
+function afficherNotes() {
+  const q = norm($("#q-notes").value).split(/\s+/).filter(Boolean);
+  const aNote = (l) => Boolean((l.noteLecture || "").trim());
+  const base = livres.filter(aNote).concat(lusAilleurs);
+  const ls = base.filter((l) => q.every((m) => l._texteNote.includes(m))).sort(TRIS.titre);
+  $("#compte-notes").textContent = `${base.filter(aNote).length} note(s) de lecture · ${lusAilleurs.length} livre(s) lu(s) ailleurs`;
+  $("#liste-notes").innerHTML = ls.map((l) => carteLivre(l,
+    (l.possede === 0 ? '<span class="qui">Lu ailleurs</span>' : "") +
+    (aNote(l) ? `<span class="extrait">${echapper(l.noteLecture.trim())}</span>` : ""))).join("") ||
+    '<p class="vide">Aucune note de lecture pour le moment.</p>';
 }
 function afficherPrets() {
   const ls = livres.filter(enPret).sort((a, b) => comparer(norm(a.emprunteur), norm(b.emprunteur)));
@@ -562,9 +587,10 @@ function afficherStats() {
 // ------------------------------------------------------------ navigation
 function changerVue(vue) {
   document.querySelectorAll("nav.onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.vue === vue));
-  ["livres", "auteurs", "prets", "donner", "stats"].forEach((v) => { $("#vue-" + v).hidden = v !== vue; });
+  ["livres", "auteurs", "notes", "prets", "donner", "stats"].forEach((v) => { $("#vue-" + v).hidden = v !== vue; });
   if (vue === "auteurs") afficherAuteurs();
   if (vue === "prets") afficherPrets();
+  if (vue === "notes") afficherNotes();
   if (vue === "donner") afficherDonner();
   if (vue === "stats") afficherStats();
   try { sessionStorage.setItem("vue", vue); } catch (e) { /* rien */ }
@@ -580,7 +606,7 @@ document.addEventListener("click", (e) => {
   const act = e.target.closest("[data-action]");
   if (act) { agir(JSON.parse(act.dataset.action)); return; }
   const carte = e.target.closest("[data-id]");
-  if (carte) { const l = livres.find((x) => x.id === Number(carte.dataset.id)); if (l) ficheLivre(l); return; }
+  if (carte) { const l = livres.concat(lusAilleurs).find((x) => x.id === Number(carte.dataset.id)); if (l) ficheLivre(l); return; }
   const aut = e.target.closest("[data-auteur]");
   if (aut) { ficheAuteur(aut.dataset.auteur); return; }
   if (e.target.closest(".fermer") || e.target.id === "voile") { fermerFiche(); return; }
@@ -595,6 +621,7 @@ document.querySelectorAll("nav.onglets button").forEach((b) => b.addEventListene
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerFiche(); });
 $("#q").addEventListener("input", afficherLivres);
 $("#q-auteurs").addEventListener("input", afficherAuteurs);
+$("#q-notes").addEventListener("input", afficherNotes);
 $("#tri").addEventListener("change", afficherLivres);
 ["f-sousgenre", "f-dewey", "f-lieu", "f-lu", "f-pret", "f-ex"].forEach((id) => $("#" + id).addEventListener("change", afficherLivres));
 $("#f-genre").addEventListener("change", () => { majSousGenres(); afficherLivres(); });

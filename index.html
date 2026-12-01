@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bibliothèque">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1a18" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Bibliothèque</title>
+<style>
+:root { --fond:#f6f4ef; --surface:#fff; --texte:#24211c; --doux:#6f685d; --ligne:#e2ddd2;
+  --accent:#7a3e1d; --accent-clair:#f3e6dc; --vert:#3f7d4a; --ambre:#c58a2b; --gris:#d9d3c7; --danger:#a32020;
+  color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --fond:#1b1a18; --surface:#252320; --texte:#ece8e1; --doux:#a59d90;
+  --ligne:#3a3631; --accent:#e0a37a; --accent-clair:#3b2c22; --vert:#79b886; --ambre:#e2b35f; --gris:#4a453e; --danger:#f08a8a; } }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; background:var(--fond); color:var(--texte); }
+body { font:16px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+button, input, select { font:inherit; color:inherit; }
+a { color:var(--accent); }
+[hidden] { display:none !important; }
+
+header { position:sticky; top:0; z-index:10; background:var(--fond); border-bottom:1px solid var(--ligne);
+  padding:calc(8px + env(safe-area-inset-top)) 16px 8px; }
+.tete { display:flex; align-items:center; gap:8px; }
+h1 { font:600 19px/1.2 Georgia, serif; color:var(--accent); margin:0; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.btn-leger { border:0; background:var(--accent-clair); color:var(--accent); border-radius:999px; padding:6px 12px;
+  font-size:14px; font-weight:600; }
+.lecture-seule { margin:6px 0 0; font-size:12.5px; color:var(--doux); }
+.lecture-seule b { color:var(--accent); }
+
+main { max-width:760px; margin:0 auto; padding:10px 12px 24px; }
+h2 { font:600 22px Georgia, serif; color:var(--accent); margin:8px 4px 8px; }
+h3 { margin:16px 4px 6px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--doux); }
+
+/* Verrou */
+#verrou { max-width:420px; margin:40px auto; padding:0 16px; }
+#verrou .carte { padding:20px; }
+#verrou p { color:var(--doux); font-size:14px; }
+#verrou input[type=password] { width:100%; padding:12px; border-radius:10px; border:1px solid var(--ligne);
+  background:var(--fond); font-size:17px; margin:8px 0; }
+#verrou label.case { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--doux); margin:6px 0 14px; }
+.btn { border:0; background:var(--accent); color:var(--fond); border-radius:10px; padding:12px 16px; font-weight:600; width:100%; }
+.erreur { color:var(--danger) !important; }
+
+/* Recherche et filtres */
+.barre-recherche { display:flex; gap:8px; }
+.barre-recherche input { flex:1; min-width:0; padding:10px 12px; border-radius:10px; border:1px solid var(--ligne);
+  background:var(--surface); font-size:16px; }
+.btn-filtres { border:1px solid var(--ligne); background:var(--surface); border-radius:10px; padding:0 12px; font-weight:600;
+  color:var(--accent); white-space:nowrap; }
+.btn-filtres.actifs { background:var(--accent); color:var(--fond); border-color:var(--accent); }
+#panneau-filtres { background:var(--surface); border:1px solid var(--ligne); border-radius:12px; padding:10px 12px; margin-top:8px;
+  display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
+#panneau-filtres label { display:flex; flex-direction:column; font-size:12px; color:var(--doux); gap:3px; }
+#panneau-filtres select { width:100%; padding:7px 8px; border-radius:8px; border:1px solid var(--ligne); background:var(--fond); font-size:15px; }
+#panneau-filtres .pleine { grid-column:1 / -1; display:flex; gap:8px; }
+#panneau-filtres .pleine button { flex:1; }
+.btn-second { border:1px solid var(--ligne); background:var(--fond); border-radius:8px; padding:8px; font-weight:600; color:var(--accent); }
+.infos-liste { display:flex; justify-content:space-between; align-items:center; margin:10px 4px 4px; font-size:13px; color:var(--doux); }
+.infos-liste select { border:0; background:none; color:var(--accent); font-weight:600; font-size:13px; text-align:right; }
+.puces-actives { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.puces-actives button { border:0; background:var(--accent-clair); color:var(--accent); border-radius:999px; padding:4px 10px; font-size:13px; }
+
+/* Listes */
+.liste { list-style:none; margin:0; padding:0; }
+.carte-livre { display:block; width:100%; text-align:left; background:var(--surface); border:1px solid var(--ligne);
+  border-radius:10px; padding:10px 12px; margin:6px 0; }
+.carte-livre .titre { font-weight:600; display:block; }
+.carte-livre .aut { color:var(--doux); font-size:14px; display:block; }
+.pastilles { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.p { font-size:12px; border-radius:999px; padding:1px 8px; background:var(--accent-clair); color:var(--accent); }
+.p.lu { background:rgba(63,125,74,.15); color:var(--vert); }
+.p.pl { background:rgba(197,138,43,.18); color:var(--ambre); }
+.qui { font-size:13px; color:var(--accent); display:block; margin-top:2px; }
+.vide { color:var(--doux); text-align:center; padding:24px 8px; }
+.lettre { margin:14px 4px 4px; font-size:13px; font-weight:700; color:var(--doux); }
+
+/* Cartes et statistiques */
+.carte { background:var(--surface); border:1px solid var(--ligne); border-radius:14px; padding:12px 14px; margin-top:10px; }
+.carte h3 { margin:0 0 8px; }
+.tableau { display:grid; gap:10px; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); }
+.tableau .carte { margin:0; }
+.gros { font:600 32px/1.1 Georgia, serif; margin:0; white-space:nowrap; }
+.gros small { font:14px -apple-system, sans-serif; color:var(--doux); }
+.ligne { margin:6px 0 0; font-size:14px; color:var(--doux); }
+.jauge { display:flex; height:10px; border-radius:999px; background:var(--gris); overflow:hidden; margin-top:8px; }
+.jauge .j-lu { background:var(--vert); } .jauge .j-pl { background:var(--ambre); }
+.choix { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.choix button { border:0; background:var(--fond); border-radius:999px; padding:4px 10px; font-size:13px; color:var(--texte); }
+.pt { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+.duo { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.duo button { border:0; background:var(--fond); border-radius:10px; padding:8px 10px; text-align:left; color:var(--doux); font-size:14px; }
+.duo .gros { color:var(--texte); display:block; }
+.barres { display:flex; flex-direction:column; gap:8px; }
+.barre { display:grid; grid-template-columns:minmax(0, 11em) 1fr 2.6em; gap:8px; align-items:center; border:0; background:none;
+  padding:0; text-align:left; font-size:14px; }
+.barre .nom { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.piste { height:10px; background:var(--fond); border-radius:999px; overflow:hidden; }
+.piste span { display:block; height:100%; background:var(--accent); border-radius:999px; }
+.barre .n { text-align:right; color:var(--doux); }
+.pied { margin-top:18px; font-size:13px; color:var(--doux); text-align:center; }
+.pied button { margin-top:8px; }
+
+/* Fiches (livre, auteur) */
+#voile { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:20; }
+#fiche { position:fixed; left:0; right:0; bottom:0; z-index:21; max-height:88vh; overflow:auto; background:var(--surface);
+  border-radius:18px 18px 0 0; padding:14px 16px calc(20px + env(safe-area-inset-bottom)); max-width:760px; margin:0 auto;
+  box-shadow:0 -6px 30px rgba(0,0,0,.25); }
+#fiche .poignee { width:40px; height:5px; border-radius:3px; background:var(--gris); margin:0 auto 10px; }
+#fiche .entete { display:flex; gap:10px; align-items:flex-start; }
+#fiche h2 { flex:1; margin:0; font-size:20px; color:var(--texte); }
+#fiche .fermer { border:0; background:var(--fond); border-radius:999px; width:32px; height:32px; font-size:18px; line-height:1; color:var(--doux); }
+#fiche .lecture-seule { margin:4px 0 8px; }
+dl { margin:8px 0 0; display:grid; grid-template-columns:auto 1fr; gap:0 12px; font-size:15px; }
+dt { color:var(--doux); padding:7px 0; border-top:1px solid var(--ligne); font-size:14px; }
+dd { margin:0; padding:7px 0; border-top:1px solid var(--ligne); overflow-wrap:anywhere; }
+dd button.lien { border:0; background:none; padding:0; color:var(--accent); text-decoration:underline; font-size:15px; text-align:left; }
+.bio { font-size:15px; margin:10px 0; }
+.infos { color:var(--doux); font-size:14px; margin:4px 0; }
+
+/* Onglets du bas */
+nav.onglets { position:fixed; left:0; right:0; bottom:0; z-index:15; display:flex; background:var(--surface);
+  border-top:1px solid var(--ligne); padding-bottom:env(safe-area-inset-bottom); }
+nav.onglets button { flex:1; border:0; background:none; padding:9px 2px 8px; font-size:11.5px; color:var(--doux);
+  display:flex; flex-direction:column; align-items:center; gap:3px; }
+nav.onglets svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+nav.onglets button.actif { color:var(--accent); font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <div class="tete">
+    <h1>Bibliothèque</h1>
+    <button class="btn-leger" id="btn-actualiser" hidden>Actualiser</button>
+  </div>
+  <p class="lecture-seule"><b>Consultation, lecture seule.</b> <span id="maj">Les modifications se font dans l'outil, sur le Mac.</span></p>
+</header>
+
+<div id="verrou" hidden>
+  <form class="carte" id="form-verrou">
+    <h2>Mot de passe</h2>
+    <p id="verrou-texte">Les données sont chiffrées. Entre le mot de passe choisi dans l'outil sur le Mac.</p>
+    <input type="password" id="mdp" autocomplete="current-password" placeholder="Mot de passe" required>
+    <label class="case"><input type="checkbox" id="retenir" checked> Ne plus le demander sur cet appareil</label>
+    <button class="btn" id="btn-ouvrir">Ouvrir</button>
+  </form>
+</div>
+
+<main id="app" hidden>
+  <section id="vue-livres">
+    <div class="barre-recherche">
+      <input id="q" type="search" placeholder="Titre, auteur, ISBN, thème…" autocomplete="off" autocorrect="off" spellcheck="false">
+      <button class="btn-filtres" id="btn-filtres">Filtres</button>
+    </div>
+    <div id="panneau-filtres" hidden>
+      <label>Genre <select id="f-genre"></select></label>
+      <label>Sous-genre <select id="f-sousgenre"></select></label>
+      <label>Classe Dewey <select id="f-dewey"></select></label>
+      <label>Lieu <select id="f-lieu"></select></label>
+      <label>Lecture <select id="f-lu"><option value="">Tout</option><option value="X">Lu</option>
+        <option value="PL">Partiellement lu</option><option value="-">Non renseigné</option></select></label>
+      <label>Prêt <select id="f-pret"><option value="">Tout</option><option value="1">En prêt</option><option value="0">À la maison</option></select></label>
+      <label>Exemplaires <select id="f-ex"><option value="">Tout</option><option value="plusieurs">En plusieurs exemplaires</option>
+        <option value="donner">À donner</option></select></label>
+      <div class="pleine"><button type="button" class="btn-second" id="btn-reinit">Réinitialiser</button>
+        <button type="button" class="btn-second" id="btn-fermer-filtres">Fermer</button></div>
+    </div>
+    <div class="puces-actives" id="puces"></div>
+    <div class="infos-liste"><span id="compte"></span>
+      <select id="tri" aria-label="Trier">
+        <option value="titre">Tri : titre</option><option value="auteur">Tri : auteur</option>
+        <option value="recent">Tri : parution récente</option><option value="ancien">Tri : parution ancienne</option>
+        <option value="ajout">Tri : derniers ajoutés</option>
+      </select></div>
+    <div id="liste-livres"></div>
+  </section>
+
+  <section id="vue-auteurs" hidden>
+    <div class="barre-recherche"><input id="q-auteurs" type="search" placeholder="Rechercher un auteur" autocomplete="off"></div>
+    <div class="infos-liste"><span id="compte-auteurs"></span></div>
+    <div id="liste-auteurs"></div>
+  </section>
+
+  <section id="vue-prets" hidden><h2>Prêts</h2><div id="liste-prets"></div></section>
+  <section id="vue-donner" hidden><h2>À donner</h2><div id="liste-donner"></div></section>
+  <section id="vue-stats" hidden><h2>Statistiques</h2><div id="stats"></div>
+    <div class="pied"><span id="pied-maj"></span><br>
+      <button class="btn-second" id="btn-oublier">Oublier le mot de passe sur cet appareil</button></div>
+  </section>
+</main>
+
+<div id="voile" hidden></div>
+<div id="fiche" hidden role="dialog" aria-modal="true"></div>
+
+<nav class="onglets" id="onglets" hidden>
+  <button data-vue="livres" class="actif"><svg viewBox="0 0 24 24"><path d="M4 5h5v14H4zM10 5h4v14h-4zM15.5 6l3.8-1 2.7 13.6-3.8 1z"/></svg>Livres</button>
+  <button data-vue="auteurs"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Auteurs</button>
+  <button data-vue="prets"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 7l5 5-5 5"/><path d="M20 4v16"/></svg>Prêts</button>
+  <button data-vue="donner"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 1 6-1.5S14 5 12 9z"/></svg>À donner</button>
+  <button data-vue="stats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>Stats</button>
+</nav>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const CLE_STOCKEE = "bibliotheque-cle-v1";
+const CLASSES_DEWEY = {
+  "0": "000 – Informatique, généralités", "1": "100 – Philosophie, psychologie", "2": "200 – Religion",
+  "3": "300 – Sciences sociales", "4": "400 – Langues", "5": "500 – Sciences", "6": "600 – Techniques",
+  "7": "700 – Arts et loisirs", "8": "800 – Littérature", "9": "900 – Histoire et géographie",
+};
+const LU = { X: "Lu", PL: "Partiellement lu" };
+
+let enveloppe = null;   // donnees.json (chiffré)
+let livres = [], parAuteur = new Map(), fiches = new Map(), majTexte = "";
+
+// ------------------------------------------------------------ outils
+const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const triTitre = (t) => norm(t).replace(/^(l['’]|le |la |les |un |une |des |du )/, "").replace(/^[\s«"'(]+/, "");
+const comparer = (a, b) => a.localeCompare(b, "fr");
+const auteur = (l) => [l.prenom, l.nom].filter(Boolean).join(" ");
+const enPret = (l) => Boolean((l.pret || "").trim() || (l.emprunteur || "").trim());
+const classeDewey = (l) => ((String(l.dewey || "").match(/^\s*(\d)/) || [])[1] || "");
+function cleAuteur(nom, prenom) {
+  const n = (t) => String(t || "").replace(/’/g, "'").normalize("NFD").replace(/[^\x00-\x7f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9']+/g, " ").trim();
+  return n(nom) + "|" + n(prenom);
+}
+function auteursDuLivre(l) {
+  const noms = String(l.nom || "").split("/").map((x) => x.trim());
+  const prenoms = String(l.prenom || "").split("/").map((x) => x.trim());
+  return noms.map((nom, i) => ({ nom, prenom: prenoms[i] || "" })).filter((a) => a.nom && a.nom !== "COLLECTIF");
+}
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const versB64 = (u) => btoa(String.fromCharCode(...u));
+
+// ------------------------------------------------------------ chiffrement
+async function deriver(mdp, sel, iterations) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(mdp), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: sel, iterations, hash: "SHA-256" }, base, 256));
+}
+async function dechiffrer(cle) {
+  const k = await crypto.subtle.importKey("raw", cle, "AES-CBC", false, ["decrypt"]);
+  const clair = await crypto.subtle.decrypt({ name: "AES-CBC", iv: b64(enveloppe.iv) }, k, b64(enveloppe.data));
+  const flux = new Blob([clair]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(flux).text());
+}
+let motDePasseChange = false;
+function cleMemorisee() {
+  try {
+    const m = JSON.parse(localStorage.getItem(CLE_STOCKEE) || "null");
+    if (m && m.sel !== enveloppe.sel) motDePasseChange = true;
+    return m && m.sel === enveloppe.sel ? b64(m.cle) : null;
+  } catch (e) { return null; }
+}
+function memoriser(cle) {
+  try { localStorage.setItem(CLE_STOCKEE, JSON.stringify({ sel: enveloppe.sel, cle: versB64(cle) })); } catch (e) { /* navigation privée */ }
+}
+function oublier() { try { localStorage.removeItem(CLE_STOCKEE); } catch (e) { /* rien */ } }
+
+async function chargerEnveloppe() {
+  const r = await fetch("donnees.json?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error("Données introuvables (" + r.status + ")");
+  enveloppe = await r.json();
+}
+
+async function demarrer() {
+  if (!window.crypto || !crypto.subtle || !window.DecompressionStream) {
+    $("#verrou-texte").textContent = "Ce navigateur est trop ancien pour ouvrir la bibliothèque (iOS 16.4 ou plus récent nécessaire).";
+    $("#verrou-texte").classList.add("erreur");
+    $("#btn-ouvrir").disabled = true;
+    $("#verrou").hidden = false;
+    return;
+  }
+  try { await chargerEnveloppe(); } catch (e) {
+    $("#verrou-texte").textContent = "Impossible de charger les données : " + e.message + ". Vérifie la connexion puis recharge la page.";
+    $("#verrou-texte").classList.add("erreur");
+    $("#verrou").hidden = false;
+    return;
+  }
+  const cle = cleMemorisee();
+  if (cle) {
+    try { installer(await dechiffrer(cle)); return; } catch (e) { oublier(); }
+  }
+  if (motDePasseChange) $("#verrou-texte").textContent = "Le mot de passe a changé sur le Mac. Entre le nouveau mot de passe.";
+  $("#verrou").hidden = false;
+}
+
+$("#form-verrou").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const btn = $("#btn-ouvrir");
+  btn.disabled = true; btn.textContent = "Ouverture…";
+  try {
+    const cle = await deriver($("#mdp").value, b64(enveloppe.sel), enveloppe.iterations);
+    const donnees = await dechiffrer(cle);
+    if ($("#retenir").checked) memoriser(cle);
+    $("#mdp").value = "";
+    installer(donnees);
+  } catch (e) {
+    $("#verrou-texte").textContent = "Mot de passe incorrect.";
+    $("#verrou-texte").classList.add("erreur");
+  }
+  btn.disabled = false; btn.textContent = "Ouvrir";
+});
+
+// ------------------------------------------------------------ données
+function installer(d) {
+  livres = d.livres.map((l) => {
+    l._auteur = auteur(l);
+    l._texte = norm([l.titre, l._auteur, l.edition, l.isbn, String(l.isbn || "").replace(/-/g, ""), l.genre, l.sousgenre,
+      l.theme, l.notes, l.dewey, l.deweyLib, l.emprunteur, l.parution, l.reservePour, l.localisation].join(" | "));
+    l._tri = triTitre(l.titre);
+    return l;
+  });
+  fiches = new Map((d.auteurs || []).map((a) => [a.cle, a]));
+  parAuteur = new Map();
+  livres.forEach((l) => auteursDuLivre(l).forEach((a) => {
+    const k = cleAuteur(a.nom, a.prenom);
+    if (!parAuteur.has(k)) parAuteur.set(k, { cle: k, nom: a.nom, prenom: a.prenom, livres: [] });
+    parAuteur.get(k).livres.push(l);
+  }));
+  majTexte = d.maj ? "Mise à jour le " + d.maj + "." : "";
+  $("#maj").textContent = (majTexte ? majTexte + " " : "") + "Les modifications se font dans l'outil, sur le Mac.";
+  $("#pied-maj").textContent = majTexte;
+  $("h1").textContent = d.titre || "Bibliothèque";
+  document.title = d.titre || "Bibliothèque";
+  $("#verrou").hidden = true;
+  $("#app").hidden = false;
+  $("#onglets").hidden = false;
+  $("#btn-actualiser").hidden = false;
+  remplirFiltres();
+  afficherLivres();
+  const vue = document.querySelector("nav.onglets button.actif").dataset.vue;
+  if (vue !== "livres") changerVue(vue);
+}
+
+// ------------------------------------------------------------ livres
+const filtres = () => ({
+  q: norm($("#q").value).split(/\s+/).filter(Boolean), genre: $("#f-genre").value, sousgenre: $("#f-sousgenre").value,
+  dewey: $("#f-dewey").value, lieu: $("#f-lieu").value, lu: $("#f-lu").value, pret: $("#f-pret").value, ex: $("#f-ex").value,
+});
+function options(select, valeurs, tout, libelle) {
+  const actuelle = select.value;
+  select.innerHTML = `<option value="">${tout}</option>` +
+    valeurs.map((v) => `<option value="${echapper(v)}">${echapper(libelle ? libelle(v) : v)}</option>`).join("");
+  select.value = valeurs.includes(actuelle) ? actuelle : "";
+}
+function remplirFiltres() {
+  const uniques = (f) => [...new Set(livres.map(f).filter(Boolean))].sort(comparer);
+  options($("#f-genre"), uniques((l) => l.genre), "Tous");
+  majSousGenres();
+  options($("#f-dewey"), uniques(classeDewey), "Toutes", (c) => CLASSES_DEWEY[c] || c);
+  options($("#f-lieu"), uniques((l) => l.localisation), "Partout");
+}
+function majSousGenres() {
+  const g = $("#f-genre").value;
+  const vals = [...new Set(livres.filter((l) => !g || l.genre === g).map((l) => l.sousgenre).filter(Boolean))].sort(comparer);
+  options($("#f-sousgenre"), vals, "Tous");
+}
+function correspond(l, f) {
+  return f.q.every((m) => l._texte.includes(m)) &&
+    (!f.genre || l.genre === f.genre) && (!f.sousgenre || l.sousgenre === f.sousgenre) &&
+    (!f.dewey || classeDewey(l) === f.dewey) && (!f.lieu || l.localisation === f.lieu) &&
+    (!f.lu || (f.lu === "-" ? !LU[(l.lu || "").trim()] : (l.lu || "").trim() === f.lu)) &&
+    (!f.pret || (f.pret === "1") === enPret(l)) &&
+    (!f.ex || (f.ex === "plusieurs" ? (l.quantite || 1) > 1 : (l.aDonner || 0) > 0));
+}
+function pastilles(l) {
+  const p = [];
+  const lu = (l.lu || "").trim();
+  if (LU[lu]) p.push(`<span class="p ${lu === "X" ? "lu" : "pl"}">${LU[lu]}</span>`);
+  if (enPret(l)) p.push(`<span class="p">Prêté${l.emprunteur ? " à " + echapper(l.emprunteur) : ""}</span>`);
+  if ((l.quantite || 1) > 1) p.push(`<span class="p">×${l.quantite}</span>`);
+  if ((l.aDonner || 0) > 0) p.push(`<span class="p">À donner${l.reservePour ? " · " + echapper(l.reservePour) : ""}</span>`);
+  return p.length ? `<span class="pastilles">${p.join("")}</span>` : "";
+}
+function carteLivre(l, extra = "") {
+  return `<button class="carte-livre" data-id="${l.id}"><span class="titre">${echapper(l.titre)}</span>` +
+    `<span class="aut">${echapper(l._auteur)}${l.parution ? " · " + l.parution : ""}</span>${pastilles(l)}${extra}</button>`;
+}
+const TRIS = {
+  titre: (a, b) => comparer(a._tri, b._tri),
+  auteur: (a, b) => comparer(norm(a.nom), norm(b.nom)) || comparer(norm(a.prenom), norm(b.prenom)) || comparer(a._tri, b._tri),
+  recent: (a, b) => (b.parution || 0) - (a.parution || 0) || comparer(a._tri, b._tri),
+  ancien: (a, b) => (a.parution || 9999) - (b.parution || 9999) || comparer(a._tri, b._tri),
+  ajout: (a, b) => b.id - a.id,
+};
+function afficherLivres() {
+  const f = filtres();
+  const res = livres.filter((l) => correspond(l, f)).sort(TRIS[$("#tri").value]);
+  $("#compte").textContent = res.length === livres.length ? `${livres.length} livres` : `${res.length} sur ${livres.length} livres`;
+  let html = "", derniere = "";
+  const parLettre = $("#tri").value === "titre" && !f.q.length;
+  res.forEach((l) => {
+    if (parLettre) {
+      const c = (l._tri[0] || "#").toUpperCase();
+      const lettre = /[A-Z]/.test(c) ? c : "#";
+      if (lettre !== derniere) { html += `<div class="lettre">${lettre}</div>`; derniere = lettre; }
+    }
+    html += carteLivre(l);
+  });
+  $("#liste-livres").innerHTML = html || '<p class="vide">Aucun livre ne correspond.</p>';
+  // Puces des filtres actifs
+  const noms = { genre: "f-genre", sousgenre: "f-sousgenre", dewey: "f-dewey", lieu: "f-lieu", lu: "f-lu", pret: "f-pret", ex: "f-ex" };
+  const puces = Object.entries(noms).filter(([k]) => f[k]).map(([k, id]) => {
+    const s = $("#" + id);
+    return `<button data-retirer="${id}">${echapper(s.options[s.selectedIndex].text)} ×</button>`;
+  });
+  $("#puces").innerHTML = puces.join("");
+  $("#btn-filtres").classList.toggle("actifs", puces.length > 0);
+  $("#btn-filtres").textContent = puces.length ? `Filtres (${puces.length})` : "Filtres";
+}
+function filtrerPar(champs) {
+  $("#q").value = "";
+  ["f-genre", "f-sousgenre", "f-dewey", "f-lieu", "f-lu", "f-pret", "f-ex"].forEach((id) => { $("#" + id).value = ""; });
+  if (champs["f-genre"] !== undefined) { $("#f-genre").value = champs["f-genre"]; }
+  majSousGenres();
+  Object.entries(champs).forEach(([id, v]) => { if (id === "q") $("#q").value = v; else $("#" + id).value = v; });
+  fermerFiche();
+  changerVue("livres");
+  afficherLivres();
+  window.scrollTo(0, 0);
+}
+
+// ------------------------------------------------------------ fiches
+function ouvrirFiche(html) {
+  $("#fiche").innerHTML = `<div class="poignee"></div>${html}`;
+  $("#fiche").hidden = false; $("#voile").hidden = false;
+  $("#fiche").scrollTop = 0;
+  document.body.style.overflow = "hidden";
+}
+function fermerFiche() { $("#fiche").hidden = true; $("#voile").hidden = true; document.body.style.overflow = ""; }
+const lien = (texte, action) => `<button class="lien" data-action='${echapper(JSON.stringify(action))}'>${echapper(texte)}</button>`;
+const RAPPEL = '<p class="lecture-seule"><b>Lecture seule.</b> Pour modifier, utilise l\'outil sur le Mac.</p>';
+
+function ficheLivre(l) {
+  const lu = (l.lu || "").trim();
+  const champs = [
+    ["Auteur", auteursDuLivre(l).length ? auteursDuLivre(l).map((a) => lien([a.prenom, a.nom].filter(Boolean).join(" "),
+      { auteur: cleAuteur(a.nom, a.prenom) })).join(", ") : echapper(l._auteur)],
+    ["Édition", echapper([l.edition, l.parution].filter(Boolean).join(", "))],
+    ["Genre", (l.genre ? lien(l.genre, { "f-genre": l.genre }) : "") +
+      (l.sousgenre ? " › " + lien(l.sousgenre, { "f-genre": l.genre || "", "f-sousgenre": l.sousgenre }) : "")],
+    ["Thème / Région", l.theme ? lien(l.theme, { q: l.theme }) : ""],
+    ["Dewey", (l.dewey ? lien(l.dewey, { q: l.dewey }) : "") + (l.deweyLib ? " – " + echapper(l.deweyLib) : "")],
+    ["ISBN", echapper(l.isbn)],
+    ["Lecture", echapper(LU[lu] || "Non renseigné")],
+    ["Lieu", l.localisation ? lien(l.localisation, { "f-lieu": l.localisation }) : ""],
+    ["Exemplaires", echapper(l.quantite || 1)],
+    ["Prêt", enPret(l) ? echapper([l.emprunteur || "Prêté", l.datePret ? "depuis le " + l.datePret : ""].filter(Boolean).join(", ")) : "À la maison"],
+    ["À donner", (l.aDonner || 0) > 0 ? echapper(l.aDonner + (l.reservePour ? " – réservé pour " + l.reservePour : " – pas encore réservé")) : ""],
+    ["Notes", echapper(l.notes)],
+    ["N°", echapper(l.id)],
+  ];
+  ouvrirFiche(`<div class="entete"><h2>${echapper(l.titre)}</h2><button class="fermer" aria-label="Fermer">×</button></div>${RAPPEL}` +
+    `<dl>${champs.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`);
+}
+function ficheAuteur(cle) {
+  const a = parAuteur.get(cle);
+  if (!a) return;
+  const f = fiches.get(cle) || {};
+  const vie = [f.naissance, f.deces].filter(Boolean).join(" – ");
+  const infos = [vie, f.nationalite, f.fonctions, f.confession].filter(Boolean).map(echapper).join(" · ");
+  const ext = [[f.wikipedia_url, "Wikipédia"], [f.wikidata_id ? "https://www.wikidata.org/wiki/" + f.wikidata_id : "", "Wikidata"],
+    [f.idref_ppn ? "https://www.idref.fr/" + f.idref_ppn : "", "IdRef"]].filter(([u]) => u)
+    .map(([u, t]) => `<a href="${echapper(u)}" target="_blank" rel="noopener">${t}</a>`).join(" · ");
+  const ls = [...a.livres].sort(TRIS.titre);
+  ouvrirFiche(`<div class="entete"><h2>${echapper([a.prenom, a.nom].filter(Boolean).join(" "))}</h2>` +
+    `<button class="fermer" aria-label="Fermer">×</button></div>${RAPPEL}` +
+    (infos ? `<p class="infos">${infos}</p>` : "") + (f.resume ? `<p class="bio">${echapper(f.resume)}</p>` : "") +
+    (ext ? `<p class="infos">${ext}</p>` : "") + (!infos && !f.resume ? '<p class="infos">Pas encore de fiche biographique.</p>' : "") +
+    `<h3>${ls.length} livre${ls.length > 1 ? "s" : ""} dans la bibliothèque</h3>` + ls.map((l) => carteLivre(l)).join(""));
+}
+
+// ------------------------------------------------------------ autres vues
+function afficherAuteurs() {
+  const q = norm($("#q-auteurs").value).trim();
+  const tous = [...parAuteur.values()].sort((x, y) => comparer(norm(x.nom), norm(y.nom)) || comparer(norm(x.prenom), norm(y.prenom)));
+  const res = tous.filter((a) => !q || norm(a.prenom + " " + a.nom + " " + a.nom + " " + a.prenom).includes(q));
+  $("#compte-auteurs").textContent = `${res.length} auteur${res.length > 1 ? "s" : ""}`;
+  let html = "", derniere = "";
+  res.forEach((a) => {
+    const c = norm(a.nom)[0]?.toUpperCase() || "#";
+    if (!q && c !== derniere) { html += `<div class="lettre">${/[A-Z]/.test(c) ? c : "#"}</div>`; derniere = c; }
+    const f = fiches.get(a.cle) || {};
+    const vie = [f.naissance, f.deces].filter(Boolean).join(" – ");
+    html += `<button class="carte-livre" data-auteur="${echapper(a.cle)}"><span class="titre">${echapper(a.prenom)} ${echapper(a.nom)}</span>` +
+      `<span class="aut">${a.livres.length} livre${a.livres.length > 1 ? "s" : ""}${vie ? " · " + echapper(vie) : ""}` +
+      `${f.nationalite ? " · " + echapper(f.nationalite) : ""}</span></button>`;
+  });
+  $("#liste-auteurs").innerHTML = html || '<p class="vide">Aucun auteur trouvé.</p>';
+}
+function afficherPrets() {
+  const ls = livres.filter(enPret).sort((a, b) => comparer(norm(a.emprunteur), norm(b.emprunteur)));
+  $("#liste-prets").innerHTML = (ls.length ? `<p class="infos">${ls.length} livre${ls.length > 1 ? "s" : ""} en prêt.</p>` : "") +
+    (ls.map((l) => carteLivre(l, `<span class="qui">${echapper(l.emprunteur || "Prêté")}${l.datePret ? " · depuis le " + echapper(l.datePret) : ""}</span>`)).join("") ||
+    '<p class="vide">Aucun livre n\'est prêté en ce moment.</p>');
+}
+function afficherDonner() {
+  const dons = livres.filter((l) => (l.aDonner || 0) > 0).sort(TRIS.titre);
+  const doubles = livres.filter((l) => (l.quantite || 1) > 1 && !((l.aDonner || 0) > 0)).sort(TRIS.titre);
+  const reserves = dons.filter((l) => (l.reservePour || "").trim()).length;
+  $("#liste-donner").innerHTML =
+    `<h3>Ce que je peux donner · ${dons.reduce((s, l) => s + l.aDonner, 0)} exemplaire(s), ${reserves} réservé(s)</h3>` +
+    (dons.map((l) => carteLivre(l, `<span class="qui">${l.aDonner > 1 ? "×" + l.aDonner + " · " : ""}${l.reservePour ? "Réservé pour " + echapper(l.reservePour) : "Pas encore réservé"}</span>`)).join("") ||
+      '<p class="vide">Rien n\'est marqué « à donner ».</p>') +
+    `<h3>En plusieurs exemplaires, sans don prévu · ${doubles.length}</h3>` +
+    (doubles.map((l) => carteLivre(l, `<span class="qui">${l.quantite} exemplaires</span>`)).join("") || '<p class="vide">Aucun.</p>');
+}
+function barres(paires, action) {
+  const maxi = Math.max(1, ...paires.map((p) => p[1]));
+  return '<div class="barres">' + paires.map(([nom, n, val]) =>
+    `<button class="barre" data-action='${echapper(JSON.stringify(action(val ?? nom)))}'><span class="nom">${echapper(nom)}</span>` +
+    `<span class="piste"><span style="width:${Math.max(2, Math.round(100 * n / maxi))}%"></span></span><span class="n">${n}</span></button>`).join("") + "</div>";
+}
+function afficherStats() {
+  const total = livres.length;
+  const ex = livres.reduce((s, l) => s + (l.quantite || 1), 0);
+  const dbl = livres.filter((l) => (l.quantite || 1) > 1).length;
+  const lus = livres.filter((l) => (l.lu || "").trim() === "X").length;
+  const pl = livres.filter((l) => (l.lu || "").trim() === "PL").length;
+  const pretes = livres.filter(enPret).length;
+  const dons = livres.reduce((s, l) => s + (l.aDonner || 0), 0);
+  const pc = (n) => total ? Math.round(100 * n / total) : 0;
+  const compter = (f) => { const m = new Map(); livres.forEach((l) => { const k = f(l); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m]; };
+  const act = (o) => `data-action='${echapper(JSON.stringify(o))}'`;
+  let h = `<div class="tableau">
+    <div class="carte"><h3>Collection</h3><p class="gros">${total}<small> titres</small></p>
+      <div class="choix"><button ${act({})}>${ex} exemplaires</button><button ${act({ "f-ex": "plusieurs" })}>${dbl} en double</button></div></div>
+    <div class="carte"><h3>Lecture</h3><p class="gros">${pc(lus)} %<small> lus</small></p>
+      <p class="ligne">${pc(lus) + pc(pl)} % avec les lectures partielles</p>
+      <div class="jauge"><span class="j-lu" style="width:${pc(lus)}%"></span><span class="j-pl" style="width:${pc(pl)}%"></span></div>
+      <div class="choix"><button ${act({ "f-lu": "X" })}><i class="pt" style="background:var(--vert)"></i>${lus} lus</button>
+        <button ${act({ "f-lu": "PL" })}><i class="pt" style="background:var(--ambre)"></i>${pl} en partie</button>
+        <button ${act({ "f-lu": "-" })}><i class="pt" style="background:var(--gris)"></i>${total - lus - pl} non renseignés</button></div></div>
+    <div class="carte"><h3>Circulation</h3><div class="duo">
+      <button ${act({ vue: "prets" })}><span class="gros">${pretes}</span>prêtés</button>
+      <button ${act({ vue: "donner" })}><span class="gros">${dons}</span>à donner</button></div></div>
+  </div>`;
+  h += `<div class="carte"><h3>Par genre</h3>${barres(compter((l) => l.genre).sort((a, b) => b[1] - a[1]), (v) => ({ "f-genre": v }))}</div>`;
+  h += `<div class="carte"><h3>Par lieu</h3>${barres(compter((l) => l.localisation).sort((a, b) => b[1] - a[1]), (v) => ({ "f-lieu": v }))}</div>`;
+  h += `<div class="carte"><h3>Par classe Dewey</h3>${barres(compter(classeDewey).sort((a, b) => a[0] - b[0])
+    .map(([c, n]) => [CLASSES_DEWEY[c] || c, n, c]), (v) => ({ "f-dewey": v }))}</div>`;
+  const top = [...parAuteur.values()].sort((a, b) => b.livres.length - a.livres.length).slice(0, 10);
+  h += `<div class="carte"><h3>Auteurs les plus présents</h3>${barres(top.map((a) => [[a.prenom, a.nom].filter(Boolean).join(" "), a.livres.length, a.cle]), (v) => ({ auteur: v }))}</div>`;
+  const dec = compter((l) => l.parution ? (l.parution < 1950 ? "Avant 1950" : `${Math.floor(l.parution / 10) * 10}–${Math.floor(l.parution / 10) * 10 + 9}`) : "")
+    .sort((a, b) => (a[0] === "Avant 1950" ? -1 : b[0] === "Avant 1950" ? 1 : comparer(a[0], b[0])));
+  h += `<div class="carte"><h3>Par période de parution</h3>${barres(dec, (v) => ({ tri: "ancien", q: "" }))}</div>`;
+  $("#stats").innerHTML = h;
+}
+
+// ------------------------------------------------------------ navigation
+function changerVue(vue) {
+  document.querySelectorAll("nav.onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.vue === vue));
+  ["livres", "auteurs", "prets", "donner", "stats"].forEach((v) => { $("#vue-" + v).hidden = v !== vue; });
+  if (vue === "auteurs") afficherAuteurs();
+  if (vue === "prets") afficherPrets();
+  if (vue === "donner") afficherDonner();
+  if (vue === "stats") afficherStats();
+  try { sessionStorage.setItem("vue", vue); } catch (e) { /* rien */ }
+}
+function agir(a) {
+  if (a.auteur) { ficheAuteur(a.auteur); return; }
+  if (a.vue) { fermerFiche(); changerVue(a.vue); window.scrollTo(0, 0); return; }
+  const champs = Object.assign({}, a);
+  if (champs.tri) { $("#tri").value = champs.tri; delete champs.tri; }
+  filtrerPar(champs);
+}
+document.addEventListener("click", (e) => {
+  const act = e.target.closest("[data-action]");
+  if (act) { agir(JSON.parse(act.dataset.action)); return; }
+  const carte = e.target.closest("[data-id]");
+  if (carte) { const l = livres.find((x) => x.id === Number(carte.dataset.id)); if (l) ficheLivre(l); return; }
+  const aut = e.target.closest("[data-auteur]");
+  if (aut) { ficheAuteur(aut.dataset.auteur); return; }
+  if (e.target.closest(".fermer") || e.target.id === "voile") { fermerFiche(); return; }
+  const retirer = e.target.closest("[data-retirer]");
+  if (retirer) {
+    $("#" + retirer.dataset.retirer).value = "";
+    if (retirer.dataset.retirer === "f-genre") majSousGenres();
+    afficherLivres();
+  }
+});
+document.querySelectorAll("nav.onglets button").forEach((b) => b.addEventListener("click", () => { fermerFiche(); changerVue(b.dataset.vue); window.scrollTo(0, 0); }));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerFiche(); });
+$("#q").addEventListener("input", afficherLivres);
+$("#q-auteurs").addEventListener("input", afficherAuteurs);
+$("#tri").addEventListener("change", afficherLivres);
+["f-sousgenre", "f-dewey", "f-lieu", "f-lu", "f-pret", "f-ex"].forEach((id) => $("#" + id).addEventListener("change", afficherLivres));
+$("#f-genre").addEventListener("change", () => { majSousGenres(); afficherLivres(); });
+$("#btn-filtres").addEventListener("click", () => { $("#panneau-filtres").hidden = !$("#panneau-filtres").hidden; });
+$("#btn-fermer-filtres").addEventListener("click", () => { $("#panneau-filtres").hidden = true; });
+$("#btn-reinit").addEventListener("click", () => filtrerPar({}));
+$("#btn-oublier").addEventListener("click", () => { oublier(); location.reload(); });
+$("#btn-actualiser").addEventListener("click", () => location.reload());
+
+try { const v = sessionStorage.getItem("vue"); if (v) document.querySelectorAll("nav.onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.vue === v)); } catch (e) { /* rien */ }
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+demarrer();
+</script>
+</body>
+</html>

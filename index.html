@@ -135,6 +135,7 @@ nav.onglets button { flex:1; border:0; background:none; padding:9px 2px 8px; fon
 nav.onglets svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 nav.onglets button.actif { color:var(--accent); font-weight:600; }
 dd.note-lecture { white-space:pre-wrap; line-height:1.45; }
+.groupe-notes { margin:16px 4px 6px; font-size:15px; text-transform:capitalize; }
 .extrait { display:block; margin-top:4px; color:var(--doux); font-size:13px; white-space:pre-wrap; max-height:4.4em; overflow:hidden; }
 </style>
 </head>
@@ -473,6 +474,7 @@ function ficheLivre(l) {
     ["Prêt", !possede ? "" : enPret(l) ? echapper([l.emprunteur || "Prêté", l.datePret ? "depuis le " + l.datePret : ""].filter(Boolean).join(", ")) : "À la maison"],
     ["À donner", (l.aDonner || 0) > 0 ? echapper(l.aDonner + (l.reservePour ? " – réservé pour " + l.reservePour : " – pas encore réservé")) : ""],
     ["Notes", echapper(l.notes)],
+    ["Date de lecture", echapper(dateFr(l.dateLecture))],
     ["Note de lecture", echapper((l.noteLecture || "").trim())],
     ["N°", echapper(l.id)],
   ];
@@ -514,16 +516,33 @@ function afficherAuteurs() {
   });
   $("#liste-auteurs").innerHTML = html || '<p class="vide">Aucun auteur trouvé.</p>';
 }
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+function dateFr(iso) {
+  const [a, m, j] = (iso || "").split("-").map(Number);
+  return a && m && j ? `${j} ${MOIS[m - 1]} ${a}` : "";
+}
 function afficherNotes() {
   const q = norm($("#q-notes").value).split(/\s+/).filter(Boolean);
   const aNote = (l) => Boolean((l.noteLecture || "").trim());
   const base = livres.filter(aNote).concat(lusAilleurs);
-  const ls = base.filter((l) => q.every((m) => l._texteNote.includes(m))).sort(TRIS.titre);
+  // les plus récentes d'abord, les livres sans date à la fin
+  const ls = base.filter((l) => q.every((m) => l._texteNote.includes(m))).sort((a, b) => {
+    const da = a.dateLecture || "", db = b.dateLecture || "";
+    if (!da !== !db) return da ? -1 : 1;
+    return db.localeCompare(da) || TRIS.titre(a, b);
+  });
   $("#compte-notes").textContent = `${base.filter(aNote).length} note(s) de lecture · ${lusAilleurs.length} livre(s) lu(s) ailleurs`;
-  $("#liste-notes").innerHTML = ls.map((l) => carteLivre(l,
-    (l.possede === 0 ? '<span class="qui">Lu ailleurs</span>' : "") +
-    (aNote(l) ? `<span class="extrait">${echapper(l.noteLecture.trim())}</span>` : ""))).join("") ||
-    '<p class="vide">Aucune note de lecture pour le moment.</p>';
+  let html = "", groupe = null;
+  ls.forEach((l) => {
+    const d = l.dateLecture || "";
+    const g = d ? `${MOIS[Number(d.slice(5, 7)) - 1] || ""} ${d.slice(0, 4)}` : "Sans date";
+    if (g !== groupe) { html += `<h3 class="groupe-notes">${g}</h3>`; groupe = g; }
+    html += carteLivre(l,
+      (d ? `<span class="qui">${dateFr(d)}</span>` : "") +
+      (l.possede === 0 ? '<span class="qui">Lu ailleurs</span>' : "") +
+      (aNote(l) ? `<span class="extrait">${echapper(l.noteLecture.trim())}</span>` : ""));
+  });
+  $("#liste-notes").innerHTML = html || '<p class="vide">Aucune note de lecture pour le moment.</p>';
 }
 function afficherPrets() {
   const ls = livres.filter(enPret).sort((a, b) => comparer(norm(a.emprunteur), norm(b.emprunteur)));

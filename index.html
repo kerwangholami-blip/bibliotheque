@@ -136,6 +136,12 @@ nav.onglets svg { width:22px; height:22px; stroke:currentColor; fill:none; strok
 nav.onglets button.actif { color:var(--accent); font-weight:600; }
 dd.note-lecture { white-space:pre-wrap; line-height:1.45; }
 .groupe-notes { margin:16px 4px 6px; font-size:15px; text-transform:capitalize; }
+.bible-livres { display:flex; flex-wrap:wrap; gap:4px; padding:4px 12px 10px; }
+.bible-livres button { border:1px solid var(--ligne); background:var(--surface); color:inherit; border-radius:7px; padding:4px 0; font-size:12px; width:46px; }
+.bible-livres button.vide { opacity:.4; }
+.bible-livres button.choisi { border-color:var(--accent); color:var(--accent); font-weight:600; }
+.bible-livres .sep { width:100%; font-size:12px; color:var(--doux); margin:4px 0 0; }
+.passages-bible { display:block; margin-top:3px; color:var(--accent); font-size:13px; }
 .extrait { display:block; margin-top:4px; color:var(--doux); font-size:13px; white-space:pre-wrap; max-height:4.4em; overflow:hidden; }
 </style>
 </head>
@@ -198,6 +204,12 @@ dd.note-lecture { white-space:pre-wrap; line-height:1.45; }
     <div class="infos-liste"><span id="compte-notes"></span></div>
     <div id="liste-notes"></div>
   </section>
+  <section id="vue-bible" hidden>
+    <div class="barre-recherche"><input id="q-bible" type="search" placeholder="Passage : Rm 9, Jean 3.16, Daniel…" autocomplete="off"></div>
+    <div class="infos-liste"><span id="compte-bible"></span></div>
+    <div class="bible-livres" id="bible-livres"></div>
+    <div id="liste-bible"></div>
+  </section>
   <section id="vue-prets" hidden><h2>Prêts</h2><div id="liste-prets"></div></section>
   <section id="vue-donner" hidden><h2>À donner</h2><div id="liste-donner"></div></section>
   <section id="vue-stats" hidden><h2>Statistiques</h2><div id="stats"></div>
@@ -213,11 +225,13 @@ dd.note-lecture { white-space:pre-wrap; line-height:1.45; }
   <button data-vue="livres" class="actif"><svg viewBox="0 0 24 24"><path d="M4 5h5v14H4zM10 5h4v14h-4zM15.5 6l3.8-1 2.7 13.6-3.8 1z"/></svg>Livres</button>
   <button data-vue="auteurs"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Auteurs</button>
   <button data-vue="notes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Notes</button>
+  <button data-vue="bible"><svg viewBox="0 0 24 24"><path d="M6 3h11a1 1 0 0 1 1 1v17H7a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2z"/><path d="M5 18a2 2 0 0 1 2-2h11M11.5 6v7M9 8.5h5"/></svg>Bible</button>
   <button data-vue="prets"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 7l5 5-5 5"/><path d="M20 4v16"/></svg>Prêts</button>
   <button data-vue="donner"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 1 6-1.5S14 5 12 9z"/></svg>À donner</button>
   <button data-vue="stats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>Stats</button>
 </nav>
 
+<script src="bible.js"></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -327,7 +341,8 @@ function installer(d) {
   const tous = d.livres.map((l) => {
     l._auteur = auteur(l);
     l._texte = norm([l.titre, l._auteur, l.edition, l.isbn, String(l.isbn || "").replace(/-/g, ""), l.genre, l.sousgenre,
-      l.theme, l.notes, l.dewey, l.deweyLib, l.emprunteur, l.parution, l.reservePour, l.localisation].join(" | "));
+      l.theme, l.notes, l.dewey, l.deweyLib, l.emprunteur, l.parution, l.reservePour, l.localisation,
+      l.passages ? Bible.enClair(l.passages) : ""].join(" | "));
     l._tri = triTitre(l.titre);
     l._texteNote = norm([l.titre, l._auteur, l.notes, l.noteLecture].join(" | "));
     return l;
@@ -475,6 +490,7 @@ function ficheLivre(l) {
     ["À donner", (l.aDonner || 0) > 0 ? echapper(l.aDonner + (l.reservePour ? " – réservé pour " + l.reservePour : " – pas encore réservé")) : ""],
     ["Notes", echapper(l.notes)],
     ["Date de lecture", echapper(dateFr(l.dateLecture))],
+    ["Passages bibliques", l.passages ? echapper(Bible.enClair(l.passages)) : ""],
     ["Note de lecture", echapper((l.noteLecture || "").trim())],
     ["N°", echapper(l.id)],
   ];
@@ -544,6 +560,30 @@ function afficherNotes() {
   });
   $("#liste-notes").innerHTML = html || '<p class="vide">Aucune note de lecture pour le moment.</p>';
 }
+function afficherBible() {
+  const tous = livres.concat(lusAilleurs).filter((l) => (l.passages || "").trim());
+  const q = $("#q-bible").value.trim();
+  const lecture = q ? Bible.analyser(q) : null;
+  const qRefs = lecture ? lecture.refs : [];
+  const parLivre = new Map();
+  tous.forEach((l) => new Set(Bible.analyser(l.passages).refs.map((r) => r.livre.abr)).forEach((a) => parLivre.set(a, (parLivre.get(a) || 0) + 1)));
+  const choisis = new Set(qRefs.map((r) => r.livre.abr));
+  const bouton = (b) => `<button data-abr="${b.abr}" class="${parLivre.get(b.abr) ? "" : "vide"} ${choisis.has(b.abr) ? "choisi" : ""}">${b.abr}</button>`;
+  $("#bible-livres").innerHTML = '<p class="sep">Ancien Testament</p>' + Bible.LIVRES.filter((b) => b.t === "AT").map(bouton).join("") +
+    '<p class="sep">Nouveau Testament</p>' + Bible.LIVRES.filter((b) => b.t === "NT").map(bouton).join("");
+  const lignes = [];
+  tous.forEach((l) => {
+    const refs = qRefs.length ? Bible.recoupements(l.passages, qRefs) : (q ? [] : Bible.analyser(l.passages).refs);
+    if (refs.length) lignes.push({ l, cle: Math.min(...refs.map((r) => r.livre.i * 1e6 + r.debut)) });
+  });
+  lignes.sort((a, b) => a.cle - b.cle || TRIS.titre(a.l, b.l));
+  $("#compte-bible").textContent = qRefs.length ? `${lignes.length} livre(s) sur ${Bible.enClair(q)}`
+    : q ? (lecture.erreurs[0] || "") : `${lignes.length} livre(s) reliés à un passage, dans l'ordre de la Bible`;
+  $("#liste-bible").innerHTML = lignes.map(({ l }) => carteLivre(l,
+    (l.possede === 0 ? '<span class="qui">Lu ailleurs</span>' : "") +
+    `<span class="passages-bible">${echapper(Bible.enClair(l.passages))}</span>`)).join("") ||
+    (qRefs.length ? '<p class="vide">Aucun livre sur ce passage.</p>' : "");
+}
 function afficherPrets() {
   const ls = livres.filter(enPret).sort((a, b) => comparer(norm(a.emprunteur), norm(b.emprunteur)));
   $("#liste-prets").innerHTML = (ls.length ? `<p class="infos">${ls.length} livre${ls.length > 1 ? "s" : ""} en prêt.</p>` : "") +
@@ -606,10 +646,11 @@ function afficherStats() {
 // ------------------------------------------------------------ navigation
 function changerVue(vue) {
   document.querySelectorAll("nav.onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.vue === vue));
-  ["livres", "auteurs", "notes", "prets", "donner", "stats"].forEach((v) => { $("#vue-" + v).hidden = v !== vue; });
+  ["livres", "auteurs", "notes", "bible", "prets", "donner", "stats"].forEach((v) => { $("#vue-" + v).hidden = v !== vue; });
   if (vue === "auteurs") afficherAuteurs();
   if (vue === "prets") afficherPrets();
   if (vue === "notes") afficherNotes();
+  if (vue === "bible") afficherBible();
   if (vue === "donner") afficherDonner();
   if (vue === "stats") afficherStats();
   try { sessionStorage.setItem("vue", vue); } catch (e) { /* rien */ }
@@ -641,6 +682,11 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerFich
 $("#q").addEventListener("input", afficherLivres);
 $("#q-auteurs").addEventListener("input", afficherAuteurs);
 $("#q-notes").addEventListener("input", afficherNotes);
+$("#q-bible").addEventListener("input", afficherBible);
+$("#bible-livres").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) { $("#q-bible").value = Bible.PAR_ABR.get(b.dataset.abr).nom; afficherBible(); }
+});
 $("#tri").addEventListener("change", afficherLivres);
 ["f-sousgenre", "f-dewey", "f-lieu", "f-lu", "f-pret", "f-ex"].forEach((id) => $("#" + id).addEventListener("change", afficherLivres));
 $("#f-genre").addEventListener("change", () => { majSousGenres(); afficherLivres(); });

@@ -105,9 +105,23 @@
 
   // Analyse un texte comme « Rm 9-11 ; Ps 23 ; Daniel ; Os-Ml ; Jean 3.16, 5 ».
   // Renvoie { refs: [{livre, c1, v1, c2, v2, debut, fin}], texte: forme normalisée, erreurs: [] }.
+  // « Abdias, Joël, Amos » ou « Rm 8, 1 Co 13 » : une virgule suivie d'un nom de livre sépare deux passages.
+  // Sinon elle reste dans le passage (« Jn 3,16 », « Rm 9.1, 5 »).
+  function separerVirgules(morceau) {
+    const bouts = morceau.split(/(\s*,\s*)/);
+    const res = [bouts[0]];
+    for (let i = 1; i < bouts.length; i += 2) {
+      const suite = bouts[i + 1] || "";
+      const m = suite.match(/^([1-3]?\s*(?:er|re|e|ère)?\s*[^\d]+?)\s*(\d.*)?$/i);
+      if (m && /[a-zà-ÿ]{2}/i.test(m[1]) && trouverLivre(...decouperNom(m[1]))) res.push(suite);
+      else res[res.length - 1] += bouts[i] + suite;
+    }
+    return res;
+  }
+
   function analyser(texte) {
     const refs = [], morceaux = [], erreurs = [];
-    String(texte || "").split(/\s*;\s*/).map((m) => m.trim()).filter(Boolean).forEach((morceau) => {
+    String(texte || "").split(/\s*;\s*/).flatMap(separerVirgules).map((m) => m.trim()).filter(Boolean).forEach((morceau) => {
       // plage de livres entiers : « Os-Ml », « Matthieu à Jean »
       const g = morceau.match(/^([1-3]?\s*[^\d\s][^\d]*?)\s*(?:-|–|—|\sà\s)\s*([1-3]?\s*[^\d\s][^\d]*)$/i);
       if (g) {

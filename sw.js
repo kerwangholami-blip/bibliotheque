@@ -1,5 +1,5 @@
 // Hors connexion : on essaie le réseau d'abord, sinon la dernière copie enregistrée.
-const CACHE = "bibliotheque-v2";
+const CACHE = "bibliotheque-v4";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "bible.js", "manifest.webmanifest", "icone-180.png"])).catch(() => {}));
   self.skipWaiting();
